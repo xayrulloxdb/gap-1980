@@ -58,6 +58,9 @@
  "current": 4,
  "round": 5,
  "paid": {},
+ "away": {
+  "0kekc5p": true
+ },
  "place": "",
  "history": [
   {
