@@ -57,7 +57,10 @@
  ],
  "current": 4,
  "round": 5,
- "paid": {},
+ "paid": {
+  "0gkv2dm": true,
+  "vvacbbw": true
+ },
  "away": {},
  "place": "",
  "history": [
