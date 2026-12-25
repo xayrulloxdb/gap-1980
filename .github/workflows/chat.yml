@@ -29,18 +29,18 @@ jobs:
           const till = slots[i], from = slots[i - 1];
           if (till > now) await new Promise(r => setTimeout(r, till - now));
           const get = async (u, o) => { for (let n = 0; ; n++) { try { const r = await fetch(u, o); if (r.ok || n === 3) return r; } catch (e) { if (n === 3) throw e; } await new Promise(r => setTimeout(r, 3000 * (n + 1))); } };
-          const c = await get(DB + "/chat.json?orderBy=%22ts%22&startAt=" + from + "&endAt=" + (till - 1));
-          if (!c.ok) stop("chat not read: " + c.status);
-          const last = Math.max(0, ...Object.values(await c.json() || {}).filter(m => !m.d).map(m => m.ts));
-          if (!last) { console.log("nothing new"); process.exit(0); }
           if (!process.env.FCM_KEY) stop("the FCM_KEY secret is missing");
           let k; try { k = JSON.parse(process.env.FCM_KEY); } catch { stop("FCM_KEY is not the whole key file"); }
           const b = o => Buffer.from(JSON.stringify(o)).toString("base64url"), t = Math.floor(Date.now() / 1000);
-          const head = b({alg: "RS256", typ: "JWT"}) + "." + b({iss: k.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: t, exp: t + 600});
+          const head = b({alg: "RS256", typ: "JWT"}) + "." + b({iss: k.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email", aud: "https://oauth2.googleapis.com/token", iat: t, exp: t + 600});
           const jwt = head + "." + crypto.sign("RSA-SHA256", Buffer.from(head), k.private_key).toString("base64url");
           const a = await get("https://oauth2.googleapis.com/token", {method: "POST", body: new URLSearchParams({grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt})});
           if (!a.ok) stop("sign-in refused: " + a.status);
           const {access_token} = await a.json();
+          const c = await get(DB + "/chat.json?orderBy=%22ts%22&startAt=" + from + "&endAt=" + (till - 1), {headers: {Authorization: "Bearer " + access_token}});
+          if (!c.ok) stop("chat not read: " + c.status);
+          const last = Math.max(0, ...Object.values(await c.json() || {}).filter(m => !m.d).map(m => m.ts));
+          if (!last) { console.log("nothing new"); process.exit(0); }
           const r = await fetch("https://fcm.googleapis.com/v1/projects/" + k.project_id + "/messages:send", {method: "POST",
             headers: {Authorization: "Bearer " + access_token, "Content-Type": "application/json"},
             body: JSON.stringify({message: {topic: "gap", data: {t: TEXT, id: "chat", ts: String(last)}, android: {priority: "HIGH", ttl: "10800s", collapse_key: "chat"}}})});
